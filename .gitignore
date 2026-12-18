@@ -1,0 +1,25 @@
+#================================================
+# infra/.gitignore
+#================================================
+
+### Terraform ###
+# 로컬 작업 폴더 (provider 바이너리, 캐시)
+.terraform/
+
+# 부트 스트랩
+/bootstrap
+
+# State 파일 (비밀값이 평문으로 들어갈 수 있음)
+*.tfstate
+*.tfstate.*
+
+# Plan 결과 파일
+*.tfplan
+tfplan
+
+# 크래시 로그
+crash.log
+
+### Environment ###
+.env
+.env.*
