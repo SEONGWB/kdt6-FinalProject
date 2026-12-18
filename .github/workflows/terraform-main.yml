@@ -1,0 +1,130 @@
+#================================================
+# .github/workflows/terraform-main.yml
+# dev → main PR 관문: 출처 확인 → plan(읽기 전용 역할) → PR 댓글
+#   필수 체크로 등록할 job: main-gate
+#   필요한 시크릿: AWS_PLAN_ROLE_ARN, TF_STATE_BUCKET
+#================================================
+
+name: terraform-main
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-main-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: "1.17.3"
+  AWS_REGION: "ap-northeast-2"
+
+jobs:
+  # main은 이 저장소의 dev 브랜치에서 온 PR만 받는다
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "${{ github.repository }}" ]; then
+            echo "::error::main으로는 dev 브랜치만 PR할 수 있습니다 (현재: $HEAD_REPO:$HEAD_REF)"
+            exit 1
+          fi
+
+  changes:
+    needs: source
+    runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.roots.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: roots
+        run: bash .github/scripts/changed-roots.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+
+  plan:
+    needs: changes
+    if: needs.changes.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.changes.outputs.dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: init
+        run: terraform init -input=false -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+
+      # public 저장소라 로그와 댓글에는 요약(바뀌는 리소스 목록)만 남긴다
+      # 읽기 전용 역할이라 state 잠금은 걸지 않는다(-lock=false)
+      - name: plan
+        run: |
+          set +e
+          terraform plan -input=false -no-color -lock=false -out=tfplan > plan.log 2>&1
+          code=$?
+          set -e
+          if [ $code -ne 0 ]; then
+            echo "::error::plan 실패"
+            grep -A 20 -E '^(Error|│ Error)' plan.log || tail -n 40 plan.log
+            exit $code
+          fi
+          { grep -E '^  # ' plan.log || true; grep -E '^(Plan:|No changes)' plan.log; } > summary.txt
+          cat summary.txt
+
+      - name: PR 댓글
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DIR: ${{ matrix.dir }}
+        with:
+          script: |
+            const fs = require('fs');
+            const dir = process.env.DIR;
+            const summary = fs.readFileSync(`${dir}/summary.txt`, 'utf8').slice(0, 60000);
+            const marker = `<!-- terraform-plan:${dir} -->`;
+            const body = `${marker}\n### terraform plan · \`${dir}\`\n\`\`\`\n${summary}\n\`\`\``;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const old = comments.find(c => c.body?.startsWith(marker));
+            if (old) await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+
+  # 필수 체크는 이 job 하나만 건다
+  main-gate:
+    if: always()
+    needs: [source, changes, plan]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "source=${{ needs.source.result }} changes=${{ needs.changes.result }} plan=${{ needs.plan.result }}"
+          [ "${{ needs.source.result }}" = "success" ] || exit 1
+          [ "${{ needs.changes.result }}" = "success" ] || exit 1
+          case "${{ needs.plan.result }}" in success|skipped) ;; *) exit 1 ;; esac
