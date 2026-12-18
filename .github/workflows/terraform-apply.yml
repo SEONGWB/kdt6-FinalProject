@@ -1,0 +1,86 @@
+#================================================
+# .github/workflows/terraform-apply.yml
+# main 병합 후: 바뀐 실행 폴더를 하나씩 apply 한다 (쓰기 역할, main 전용)
+#   필요한 시크릿: AWS_APPLY_ROLE_ARN, TF_STATE_BUCKET
+#================================================
+
+name: terraform-apply
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+
+permissions:
+  contents: read
+
+# apply는 겹치지 않게 하나씩, 진행 중인 것은 취소하지 않는다
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+env:
+  TF_VERSION: "1.17.3"
+  AWS_REGION: "ap-northeast-2"
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.roots.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: roots
+        run: bash .github/scripts/changed-roots.sh "${{ github.event.before }}" "${{ github.sha }}" >> "$GITHUB_OUTPUT"
+
+  apply:
+    needs: changes
+    if: needs.changes.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        dir: ${{ fromJSON(needs.changes.outputs.dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: init
+        run: terraform init -input=false -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+
+      # 로그에는 진행 상황과 결과 줄만 남긴다
+      - name: apply
+        run: |
+          set +e
+          terraform apply -input=false -no-color -auto-approve > apply.log 2>&1
+          code=$?
+          set -e
+          grep -E '(Creat|Modif|Destr|Apply complete|No changes)' apply.log || true
+          if [ $code -ne 0 ]; then
+            echo "::error::apply 실패"
+            grep -A 20 -E '^(Error|│ Error)' apply.log || tail -n 40 apply.log
+            exit $code
+          fi

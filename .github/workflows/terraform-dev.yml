@@ -1,0 +1,108 @@
+#================================================
+# .github/workflows/terraform-dev.yml
+# feat → dev PR 관문: AWS 접속 없이 정적 검사만 한다
+#   금지 파일 → fmt → validate(init -backend=false) → tflint → trivy
+#   필수 체크로 등록할 job: dev-gate
+#================================================
+
+name: terraform-dev
+
+on:
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-dev-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: "1.17.3"
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.roots.outputs.dirs }}
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # state, plan, 환경 변수, 키 파일이 PR에 섞이면 실패
+      - name: 금지 파일 검사
+        run: |
+          bad=$(git diff --name-only --diff-filter=AMR "$BASE...$HEAD" \
+            | grep -E -i '(\.tfstate(\..*)?$|\.tfplan$|(^|/)tfplan$|(^|/)\.env(\..*)?$|\.pem$|\.key$|\.pfx$|\.p12$|accesskeys.*\.csv$|credentials.*\.csv$|(^|/)\.aws/|kubeconfig)' \
+            | grep -v -E '(^|/)\.env\.example$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::올리면 안 되는 파일이 PR에 있습니다"
+            echo "$bad"
+            exit 1
+          fi
+
+      - id: roots
+        run: bash .github/scripts/changed-roots.sh "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: changes
+    if: needs.changes.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.changes.outputs.dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: fmt
+        run: terraform fmt -check -recursive -diff
+
+      - name: validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate -no-color
+
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+
+      # 설정 파일은 클라우드별: infra/aws/.tflint.hcl, infra/azure/.tflint.hcl
+      - name: tflint
+        run: |
+          config="$GITHUB_WORKSPACE/infra/$(echo "${{ matrix.dir }}" | cut -d/ -f2)/.tflint.hcl"
+          tflint --init --config="$config"
+          tflint --config="$config" --call-module-type=local --format=compact
+
+      # HIGH 이상이면 실패. 의도한 예외는 실행 폴더의 .trivyignore 에 사유와 함께 적는다
+      - name: trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: config
+          scan-ref: ${{ matrix.dir }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  # 필수 체크는 이 job 하나만 건다 (infra 변경이 없어 check가 건너뛰어져도 통과)
+  dev-gate:
+    if: always()
+    needs: [changes, check]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "changes=${{ needs.changes.result }} check=${{ needs.check.result }}"
+          [ "${{ needs.changes.result }}" = "success" ] || exit 1
+          case "${{ needs.check.result }}" in success|skipped) ;; *) exit 1 ;; esac
