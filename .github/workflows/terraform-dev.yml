@@ -82,6 +82,7 @@ jobs:
       # HIGH 이상이면 실패. 의도한 예외는 실행 폴더의 .trivyignore 에 사유와 함께 적는다
       # trivy 는 작업 폴더(저장소 루트)의 .trivyignore 만 읽으므로 실행 폴더의 파일을 루트로 복사한다
       - name: trivyignore
+        working-directory: ${{ github.workspace }}
         run: |
           if [ -f "${{ matrix.dir }}/.trivyignore" ]; then
             cp "${{ matrix.dir }}/.trivyignore" .trivyignore
