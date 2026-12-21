@@ -1,0 +1,21 @@
+#================================================
+# k8s/apps/web/values.yaml
+# web: 사용자 화면. ALB(Ingress)로 외부에 열린다
+# TODO 는 워크로드 스택이 정해지면 채운다 (김아영 님 결정)
+#================================================
+
+image:
+  repository: "" # TODO: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/kdt6-weact-ecr-web
+  tag: ""        # TODO: CI 가 커밋 SHA 로 바꾼다
+
+port: 8080 # TODO
+
+healthCheck:
+  path: /health # TODO
+
+env:
+  # was 는 클러스터 안 Service 이름으로 부른다
+  WAS_URL: http://was.weact.svc.cluster.local
+
+ingress:
+  enabled: true

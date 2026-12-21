@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="960" viewBox="0 0 1200 960" font-family="'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7b1fa2"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="960" fill="#ffffff"/>
+
+  <!-- ===== outside region ===== -->
+  <rect x="380" y="20" width="160" height="40" rx="6" fill="#f5f5f5" stroke="#777"/>
+  <text x="460" y="45" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">사용자</text>
+  <text x="556" y="38" font-size="12" fill="#777">진입점 미정</text>
+  <text x="556" y="54" font-size="11" fill="#999">(CloudFront / Route 53, DR 결정 후)</text>
+
+  <rect x="900" y="20" width="260" height="56" rx="6" fill="#f3e5f5" stroke="#7b1fa2"/>
+  <text x="1030" y="43" text-anchor="middle" font-size="14" font-weight="bold" fill="#4a148c">GitHub</text>
+  <text x="1030" y="63" text-anchor="middle" font-size="12" fill="#7b1fa2">저장소 · Actions (OIDC)</text>
+
+  <!-- ===== region ===== -->
+  <rect x="20" y="100" width="1160" height="840" rx="12" fill="#fcfcfc" stroke="#bbb"/>
+  <text x="36" y="122" font-size="13" fill="#666">AWS 서울 리전 (ap-northeast-2)</text>
+
+  <!-- ===== VPC ===== -->
+  <rect x="40" y="140" width="830" height="780" rx="10" fill="#ffffff" stroke="#5e35b1" stroke-width="1.5"/>
+  <text x="56" y="162" font-size="14" font-weight="bold" fill="#4527a0">VPC 10.0.0.0/16</text>
+
+  <!-- IGW -->
+  <rect x="410" y="126" width="100" height="28" rx="5" fill="#ffffff" stroke="#5e35b1" stroke-width="1.5"/>
+  <text x="460" y="145" text-anchor="middle" font-size="12" font-weight="bold" fill="#4527a0">IGW</text>
+  <line x1="460" y1="60" x2="460" y2="124" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+
+  <!-- AZ columns -->
+  <rect x="56" y="172" width="396" height="736" rx="8" fill="none" stroke="#999" stroke-dasharray="5 4"/>
+  <text x="68" y="190" font-size="13" fill="#555">AZ a (2a)</text>
+  <rect x="466" y="172" width="396" height="736" rx="8" fill="none" stroke="#999" stroke-dasharray="5 4"/>
+  <text x="478" y="190" font-size="13" fill="#555">AZ c (2c)</text>
+
+  <!-- ===== public ===== -->
+  <rect x="68" y="200" width="372" height="140" rx="6" fill="#e8f5e9" stroke="#2e7d32"/>
+  <text x="80" y="220" font-size="13" font-weight="bold" fill="#1b5e20">public 10.0.0.0/24</text>
+  <text x="80" y="330" font-size="11" fill="#2e7d32">RT: 0.0.0.0/0 → IGW</text>
+  <rect x="478" y="200" width="372" height="140" rx="6" fill="#e8f5e9" stroke="#2e7d32"/>
+  <text x="490" y="220" font-size="13" font-weight="bold" fill="#1b5e20">public 10.0.1.0/24</text>
+  <text x="490" y="330" font-size="11" fill="#2e7d32">RT: 0.0.0.0/0 → IGW</text>
+
+  <!-- ALB spans both AZ -->
+  <rect x="150" y="232" width="630" height="40" rx="6" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="465" y="257" text-anchor="middle" font-size="13" font-weight="bold" fill="#1b5e20">ALB — Ingress 를 만들면 EKS Auto Mode 가 생성 (2개 AZ)</text>
+  <line x1="460" y1="154" x2="460" y2="230" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+
+  <!-- NAT -->
+  <rect x="250" y="284" width="180" height="36" rx="5" fill="#ffffff" stroke="#2e7d32"/>
+  <text x="340" y="307" text-anchor="middle" font-size="12" fill="#1b5e20">NAT Gateway + EIP (a)</text>
+  <rect x="660" y="284" width="180" height="36" rx="5" fill="#ffffff" stroke="#2e7d32"/>
+  <text x="750" y="307" text-anchor="middle" font-size="12" fill="#1b5e20">NAT Gateway + EIP (c)</text>
+
+  <!-- ===== private ===== -->
+  <rect x="68" y="356" width="372" height="330" rx="6" fill="#e3f2fd" stroke="#1565c0"/>
+  <text x="428" y="376" text-anchor="end" font-size="13" font-weight="bold" fill="#0d47a1">private 10.0.32.0/19</text>
+  <text x="80" y="676" font-size="11" fill="#1565c0">RT: 0.0.0.0/0 → NAT (a)</text>
+  <rect x="478" y="356" width="372" height="330" rx="6" fill="#e3f2fd" stroke="#1565c0"/>
+  <text x="838" y="376" text-anchor="end" font-size="13" font-weight="bold" fill="#0d47a1">private 10.0.64.0/19</text>
+  <text x="490" y="676" font-size="11" fill="#1565c0">RT: 0.0.0.0/0 → NAT (c)</text>
+
+  <!-- node boxes -->
+  <rect x="80" y="388" width="348" height="266" rx="6" fill="#f7fbff" stroke="#1565c0" stroke-dasharray="4 3"/>
+  <text x="92" y="626" font-size="12" font-weight="bold" fill="#0d47a1">EKS Auto Mode 노드</text>
+  <text x="92" y="644" font-size="11" fill="#1565c0">general-purpose 풀 · SG: 클러스터 SG</text>
+  <rect x="490" y="388" width="348" height="266" rx="6" fill="#f7fbff" stroke="#1565c0" stroke-dasharray="4 3"/>
+  <text x="502" y="626" font-size="12" font-weight="bold" fill="#0d47a1">EKS Auto Mode 노드</text>
+  <text x="502" y="644" font-size="11" fill="#1565c0">general-purpose · system 풀</text>
+
+  <!-- pods AZ a -->
+  <g font-size="12" text-anchor="middle">
+    <rect x="92" y="418" width="160" height="30" rx="4" fill="#bbdefb" stroke="#1565c0"/><text x="172" y="438" fill="#0d47a1" font-weight="bold">web</text>
+    <rect x="262" y="418" width="160" height="30" rx="4" fill="#bbdefb" stroke="#1565c0"/><text x="342" y="438" fill="#0d47a1" font-weight="bold">was</text>
+    <rect x="92" y="464" width="160" height="30" rx="4" fill="#ffffff" stroke="#1565c0"/><text x="172" y="484" fill="#0d47a1">Prometheus</text>
+    <rect x="262" y="464" width="160" height="30" rx="4" fill="#ffffff" stroke="#1565c0"/><text x="342" y="484" fill="#0d47a1">Grafana</text>
+    <rect x="92" y="510" width="160" height="30" rx="4" fill="#ffffff" stroke="#1565c0"/><text x="172" y="530" fill="#0d47a1">Alertmanager</text>
+    <rect x="262" y="510" width="160" height="30" rx="4" fill="#ffffff" stroke="#1565c0"/><text x="342" y="530" fill="#0d47a1">metrics-server (HPA)</text>
+  </g>
+  <text x="92" y="574" font-size="11" fill="#1565c0">web · was 는 HPA 로 파드 수 조절,</text>
+  <text x="92" y="590" font-size="11" fill="#1565c0">파드가 늘면 노드도 자동 추가</text>
+
+  <!-- pods AZ c -->
+  <g font-size="12" text-anchor="middle">
+    <rect x="502" y="418" width="160" height="30" rx="4" fill="#bbdefb" stroke="#1565c0"/><text x="582" y="438" fill="#0d47a1" font-weight="bold">web</text>
+    <rect x="672" y="418" width="160" height="30" rx="4" fill="#bbdefb" stroke="#1565c0"/><text x="752" y="438" fill="#0d47a1" font-weight="bold">was</text>
+    <rect x="672" y="464" width="160" height="30" rx="4" fill="#f3e5f5" stroke="#7b1fa2"/><text x="752" y="484" fill="#4a148c">Argo CD</text>
+    <rect x="502" y="510" width="160" height="30" rx="4" fill="#f3e5f5" stroke="#7b1fa2"/><text x="582" y="530" fill="#4a148c">External Secrets</text>
+    <rect x="502" y="464" width="160" height="30" rx="4" fill="#ffffff" stroke="#1565c0"/><text x="582" y="484" fill="#0d47a1">CoreDNS (system)</text>
+  </g>
+  <text x="502" y="574" font-size="11" fill="#1565c0">VPC CNI · kube-proxy 는 Auto Mode 내장</text>
+  <text x="502" y="590" font-size="11" fill="#1565c0">파드 배치는 예시 (스케줄러가 결정)</text>
+
+  <!-- user flow: ALB → web, web → was -->
+  <line x1="172" y1="272" x2="172" y2="416" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+  <line x1="582" y1="272" x2="582" y2="416" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+  <line x1="252" y1="433" x2="260" y2="433" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+  <line x1="662" y1="433" x2="670" y2="433" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+
+  <!-- ===== db ===== -->
+  <rect x="68" y="702" width="372" height="196" rx="6" fill="#fff3e0" stroke="#e65100"/>
+  <text x="80" y="722" font-size="13" font-weight="bold" fill="#bf360c">db 10.0.16.0/24</text>
+  <rect x="478" y="702" width="372" height="196" rx="6" fill="#fff3e0" stroke="#e65100"/>
+  <text x="490" y="722" font-size="13" font-weight="bold" fill="#bf360c">db 10.0.17.0/24</text>
+
+  <rect x="110" y="742" width="290" height="66" rx="6" fill="#ffffff" stroke="#e65100" stroke-width="1.5"/>
+  <text x="255" y="766" text-anchor="middle" font-size="13" font-weight="bold" fill="#bf360c">RDS MySQL 8.4 (주)</text>
+  <text x="255" y="788" text-anchor="middle" font-size="11" fill="#e65100">db.m7g.large · gp3 암호화 · 3306</text>
+  <rect x="520" y="742" width="290" height="66" rx="6" fill="#ffffff" stroke="#e65100" stroke-width="1.5"/>
+  <text x="665" y="766" text-anchor="middle" font-size="13" font-weight="bold" fill="#bf360c">RDS MySQL 8.4 (대기)</text>
+  <text x="665" y="788" text-anchor="middle" font-size="11" fill="#e65100">Multi-AZ 동기 복제 · 장애 시 자동 전환</text>
+  <line x1="400" y1="775" x2="518" y2="775" stroke="#e65100" stroke-width="1.5" stroke-dasharray="4 3" marker-start="url(#ah)" marker-end="url(#ah)"/>
+
+  <text x="80" y="846" font-size="11" fill="#bf360c">SG: 3306 ← EKS 클러스터 SG 만 (egress 없음)</text>
+  <text x="80" y="864" font-size="11" fill="#bf360c">파라미터: utf8mb4 · Asia/Seoul · binlog ROW</text>
+  <text x="80" y="886" font-size="11" fill="#e65100">RT: 로컬만 (인터넷 경로 없음)</text>
+  <text x="490" y="846" font-size="11" fill="#bf360c">DB 서브넷 그룹: db-a · db-c</text>
+  <text x="490" y="864" font-size="11" fill="#bf360c">백업 7일 · 비밀번호는 Secrets Manager</text>
+  <text x="490" y="886" font-size="11" fill="#e65100">RT: 로컬만 (인터넷 경로 없음)</text>
+
+  <!-- was → RDS primary -->
+  <path d="M422 433 L436 433 L436 730 L300 730 L300 740" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+  <path d="M832 433 L846 433 L846 730 L436 730" fill="none" stroke="#444" stroke-width="1.8"/>
+
+  <!-- ===== managed services column ===== -->
+  <g font-size="12">
+    <rect x="890" y="150" width="270" height="60" rx="6" fill="#e3f2fd" stroke="#1565c0"/>
+    <text x="1025" y="174" text-anchor="middle" font-weight="bold" fill="#0d47a1">EKS 컨트롤 플레인 (AWS 관리)</text>
+    <text x="1025" y="196" text-anchor="middle" fill="#1565c0">1.36 · API 서버 · etcd</text>
+
+    <rect x="890" y="220" width="270" height="60" rx="6" fill="#f3e5f5" stroke="#7b1fa2"/>
+    <text x="1025" y="244" text-anchor="middle" font-weight="bold" fill="#4a148c">IAM: GitHub OIDC</text>
+    <text x="1025" y="266" text-anchor="middle" fill="#7b1fa2">gha-plan (PR · 읽기) · gha-apply (main)</text>
+
+    <rect x="890" y="290" width="270" height="54" rx="6" fill="#f5f5f5" stroke="#777"/>
+    <text x="1025" y="312" text-anchor="middle" font-weight="bold" fill="#333">ECR</text>
+    <text x="1025" y="332" text-anchor="middle" fill="#666">web · was 이미지 (불변 태그 · 스캔)</text>
+
+    <rect x="890" y="354" width="270" height="54" rx="6" fill="#f5f5f5" stroke="#777"/>
+    <text x="1025" y="376" text-anchor="middle" font-weight="bold" fill="#333">Secrets Manager</text>
+    <text x="1025" y="396" text-anchor="middle" fill="#666">rds!db-… (RDS 가 생성 · 교체)</text>
+
+    <rect x="890" y="418" width="270" height="54" rx="6" fill="#f5f5f5" stroke="#777"/>
+    <text x="1025" y="440" text-anchor="middle" font-weight="bold" fill="#333">IAM: Pod Identity 역할</text>
+    <text x="1025" y="460" text-anchor="middle" fill="#666">external-secrets → 시크릿 읽기만</text>
+
+    <rect x="890" y="482" width="270" height="54" rx="6" fill="#f5f5f5" stroke="#777"/>
+    <text x="1025" y="504" text-anchor="middle" font-weight="bold" fill="#333">KMS</text>
+    <text x="1025" y="524" text-anchor="middle" fill="#666">EKS Secret 암호화 (자동 교체)</text>
+
+    <rect x="890" y="546" width="270" height="54" rx="6" fill="#f5f5f5" stroke="#777"/>
+    <text x="1025" y="568" text-anchor="middle" font-weight="bold" fill="#333">CloudWatch Logs</text>
+    <text x="1025" y="588" text-anchor="middle" fill="#666">EKS api · audit / RDS error · slowquery</text>
+
+    <rect x="890" y="610" width="270" height="54" rx="6" fill="#f5f5f5" stroke="#777"/>
+    <text x="1025" y="632" text-anchor="middle" font-weight="bold" fill="#333">S3</text>
+    <text x="1025" y="652" text-anchor="middle" fill="#666">Terraform state (버전 관리 · 암호화)</text>
+  </g>
+
+  <!-- control flows (dashed) -->
+  <!-- Argo CD → GitHub (pull manifests) -->
+  <path d="M832 479 L874 479 L874 48 L898 48" fill="none" stroke="#7b1fa2" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+  <!-- External Secrets → Secrets Manager -->
+  <path d="M582 540 L582 556 L882 556 L882 381 L888 381" fill="none" stroke="#7b1fa2" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+  <!-- nodes → ECR (image pull) -->
+  <path d="M838 398 L866 398 L866 317 L888 317" fill="none" stroke="#7b1fa2" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+  <!-- GitHub Actions → IAM OIDC -->
+  <path d="M1160 48 L1172 48 L1172 250 L1162 250" fill="none" stroke="#7b1fa2" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+
+  <!-- legend -->
+  <rect x="890" y="690" width="270" height="218" rx="6" fill="#ffffff" stroke="#bbb"/>
+  <text x="904" y="712" font-size="13" font-weight="bold" fill="#333">범례</text>
+  <line x1="904" y1="732" x2="954" y2="732" stroke="#444" stroke-width="1.8" marker-end="url(#ah)"/>
+  <text x="962" y="736" font-size="12" fill="#444">사용자 요청 흐름</text>
+  <line x1="904" y1="756" x2="954" y2="756" stroke="#7b1fa2" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#ahg)"/>
+  <text x="962" y="760" font-size="12" fill="#444">관리 · 제어 흐름</text>
+  <rect x="904" y="774" width="16" height="14" fill="#e8f5e9" stroke="#2e7d32"/><text x="928" y="786" font-size="12" fill="#444">public: ALB · NAT</text>
+  <rect x="904" y="796" width="16" height="14" fill="#e3f2fd" stroke="#1565c0"/><text x="928" y="808" font-size="12" fill="#444">private: 노드 · 파드</text>
+  <rect x="904" y="818" width="16" height="14" fill="#fff3e0" stroke="#e65100"/><text x="928" y="830" font-size="12" fill="#444">db: RDS</text>
+  <rect x="904" y="840" width="16" height="14" fill="#f3e5f5" stroke="#7b1fa2"/><text x="928" y="852" font-size="12" fill="#444">GitOps · 보안 (Argo CD 등)</text>
+  <text x="904" y="878" font-size="11" fill="#777">Argo CD: Git → 클러스터 동기화</text>
+  <text x="904" y="896" font-size="11" fill="#777">External Secrets: 시크릿 → K8s Secret</text>
+</svg>
