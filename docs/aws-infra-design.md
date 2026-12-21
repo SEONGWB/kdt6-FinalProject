@@ -219,7 +219,7 @@ trivy 에서 걸릴 가능성이 있는 항목과 대응:
 
 | 항목 | 예상 | 대응 |
 |---|---|---|
-| EKS 공개 엔드포인트 | CRITICAL 로 잡힐 수 있음 | CI 접속에 필요 → `infra/aws/core/.trivyignore` 에 사유와 함께 예외 등록 |
+| EKS 공개 엔드포인트 | PR #3 에서 CRITICAL 2건 (AWS-0040, AWS-0041) | CI 접속에 필요 → `infra/aws/core/.trivyignore` 에 사유와 함께 예외 등록, dev 워크플로가 실행 폴더의 이 파일을 읽도록 수정 |
 | VPC Flow Logs 없음 | MEDIUM 이하 | 필요하면 network 모듈에 추가 |
 | RDS 삭제 보호 꺼짐 | MEDIUM 이하 | 실습용 의도 |
 

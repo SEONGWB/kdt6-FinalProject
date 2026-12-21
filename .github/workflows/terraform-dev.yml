@@ -80,6 +80,13 @@ jobs:
           terraform validate -no-color
 
       # HIGH 이상이면 실패. 의도한 예외는 실행 폴더의 .trivyignore 에 사유와 함께 적는다
+      # trivy 는 작업 폴더(저장소 루트)의 .trivyignore 만 읽으므로 실행 폴더의 파일을 루트로 복사한다
+      - name: trivyignore
+        run: |
+          if [ -f "${{ matrix.dir }}/.trivyignore" ]; then
+            cp "${{ matrix.dir }}/.trivyignore" .trivyignore
+          fi
+
       - name: trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
