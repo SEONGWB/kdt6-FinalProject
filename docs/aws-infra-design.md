@@ -19,14 +19,13 @@
 
 ## 2. 구성도
 
-![AWS 구성도](images/aws-architecture.svg)
+![AWS 구성도 (draw.io)](images/aws-architecture-drawio.png)
 
 - 사용자 요청은 진입점(미정) → 각 AZ의 ALB → private 서브넷의 web · was 파드 → db 서브넷의 RDS 순서로 흐른다.
 - AZ 하나가 죽어도 다른 AZ의 NAT · 노드 · RDS(대기 → 주 전환)로 서비스가 이어진다.
+- 원본은 `images/aws-architecture.drawio` 다. draw.io 로 열어 고친 뒤 PNG 로 다시 내보낸다.
 
-### 2.1 상세 구성도
-
-![AWS 상세 구성도](images/aws-architecture-detail.svg)
+### 2.1 구성 요소
 
 | 구분 | 구성 요소 | 설명 |
 |---|---|---|
@@ -39,11 +38,20 @@
 | db | RDS MySQL 주 · 대기 | Multi-AZ 동기 복제, SG 는 EKS 클러스터 SG 에서 3306 만 허용 |
 | 관리형 | EKS 컨트롤 플레인 · ECR · Secrets Manager · KMS · CloudWatch Logs · S3 · IAM | VPC 밖 AWS 관리 서비스 |
 
-### 2.2 구성도 (AWS · 쿠버네티스 심볼)
+### 2.2 요청 흐름
 
-![AWS 구성도 (draw.io)](images/aws-architecture-drawio.png)
+![요청 흐름](images/request-flow.svg)
 
-원본은 `images/aws-architecture.drawio` 다. draw.io 로 열어 고친 뒤 PNG 로 다시 내보낸다.
+| 단계 | 구간 | 지나가는 것 |
+|---|---|---|
+| ① | 사용자 → 진입점 | 진입점 미정. 지금은 ALB 기본 주소(`*.elb.amazonaws.com`)로 바로 접속, HTTP 만 |
+| ② | 진입점 → IGW → ALB | public 서브넷. ALB 는 web 의 Ingress 를 보고 Auto Mode 가 만든다 |
+| ③ | ALB → web 파드 | 파드 IP 로 직접 전달 (`target-type: ip`). 헬스 체크를 통과한 파드만 받는다 |
+| ④ | web → Service `was` | 클러스터 내부 주소 `http://was.weact.svc.cluster.local`, CoreDNS 가 이름 풀이 |
+| ⑤ | Service → was 파드 | 여러 파드로 분산. 파드 수는 HPA 가 CPU 70% 기준으로 2~10개 조절 |
+| ⑥ | was → RDS 주 | 3306, 보안 그룹은 EKS 클러스터 SG 만 허용. 접속 정보는 External Secrets 가 만든 Secret `was-db` 의 환경 변수 |
+
+요청 밖의 흐름(점선): Argo CD 가 GitHub 의 `k8s/` 를 읽어 배포, Prometheus 가 web · was 지표 수집, 노드가 ECR 에서 이미지를 받는다.
 
 ## 3. Terraform 구성
 
@@ -193,16 +201,16 @@ web · was 가 같은 차트를 쓰고, 다른 값만 `k8s/apps/<앱>/values.yam
 
 > 아직 아무것도 apply 하지 않았다. 아래는 순서 안내다.
 
-| 순서 | 대상 | 방법 | 선행 조건 |
+| 순서 | 대상 | 어디서 | 방법 |
 |---|---|---|---|
-| 0 | bootstrap (state 버킷) | 로컬 `aws login` → apply | 이미 작성됨 |
-| 1 | global | 로컬 apply → 출력된 역할 ARN 2개를 GitHub 시크릿 `AWS_PLAN_ROLE_ARN`, `AWS_APPLY_ROLE_ARN`, 버킷 이름을 `TF_STATE_BUCKET` 에 등록 | 0 |
-| 2 | shared | feat → dev → main PR → main 병합 시 CI apply | 1 |
-| 3 | core | 같은 흐름 (EKS · RDS 생성에 20~30분) | 1 |
-| 4 | bootstrap-argocd | **core 가 apply 된 뒤 별도 PR** 로 | 3 |
+| 0 | bootstrap (state 버킷) | WSL 로컬 | `bootstrap/` 에서 `aws login` → `terraform init` → `apply`. 출력 `state_bucket` 을 적어 둔다. 이 폴더는 Git 에 안 올라가고 state 도 로컬에만 있다 |
+| 1 | global (OIDC · CI 역할) | WSL 로컬 | `infra/aws/global/` 에서 `terraform init -backend-config="bucket=<state_bucket>"` → `apply`. 출력 `iamrole` 의 ARN 2개 |
+| 2 | GitHub 시크릿 | gh CLI 또는 저장소 설정 | `AWS_PLAN_ROLE_ARN`(gha-plan), `AWS_APPLY_ROLE_ARN`(gha-apply), `TF_STATE_BUCKET` |
+| 3 | shared · core · bootstrap-argocd | GitHub (CI) | dev → main PR → plan 결과가 PR 댓글로 달림 → 병합하면 apply 가 **shared → core → bootstrap-argocd** 순서로 하나씩 돈다 (EKS · RDS 생성에 20~30분) |
+| 4 | 애드온 | Argo CD (자동) | bootstrap-argocd 가 끝나면 root 앱이 `k8s/argocd/` 를 wave 순서대로 동기화 |
 
-- 3과 4를 한 PR 에 넣으면 main PR 의 plan 단계에서 bootstrap-argocd 가 클러스터를 못 찾아 실패한다 → **PR 을 나눈다.**
-- 로컬에서 kubectl 을 쓰려면 `core/locals.tf` 의 `eks.access` 에 본인 주체를 추가해야 한다 (TODO 주석 위치).
+- 처음에는 클러스터가 없어서 main PR 의 bootstrap-argocd plan 은 "클러스터 없음"으로 건너뛴다. apply 에서는 core 가 먼저 끝난 뒤 돌기 때문에 PR 을 나눌 필요가 없다.
+- 로컬에서 kubectl 을 쓰려면 `core/locals.tf` 의 `eks.access` 에 본인 주체를 추가해야 한다 (TODO 주석 위치). 이것도 PR 로 apply 한 뒤 `aws eks update-kubeconfig --name kdt6-weact-eks-main --region ap-northeast-2`.
 
 ## 6. 검증 결과
 

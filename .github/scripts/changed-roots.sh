@@ -16,6 +16,18 @@ head="${2:-HEAD}"
 
 roots=$(find infra -name providers.tf -not -path "*/modules/*" -not -path "*/.terraform/*" -not -path "infra/*/global/*" -exec dirname {} \; 2>/dev/null | sort)
 
+# apply 는 이 순서대로 하나씩 돈다 (알파벳순이면 bootstrap-argocd 가 core 보다 먼저 돈다)
+#   shared → core → bootstrap-argocd → 그 밖
+order_of() {
+  case "$(basename "$1")" in
+    shared) echo 1 ;;
+    core) echo 2 ;;
+    bootstrap-argocd) echo 3 ;;
+    *) echo 9 ;;
+  esac
+}
+roots=$(for r in $roots; do echo "$(order_of "$r") $r"; done | sort -k1,1n -k2,2 | cut -d' ' -f2)
+
 if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
   changed=$(printf '%s/\n' $roots)
 else
