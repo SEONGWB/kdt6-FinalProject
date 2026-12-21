@@ -6,6 +6,7 @@
 #   출력: dirs=["infra/aws/core", ...]
 #   - 실행 폴더 안이 바뀌면 그 폴더
 #   - infra/<클라우드>/modules 가 바뀌면 그 클라우드의 실행 폴더 전부
+#   - infra/<클라우드>/global 은 로컬 전용(OIDC·IAM)이라 CI 대상에서 뺀다
 #   - base가 비어 있거나 0000… 이면(첫 push) 실행 폴더 전부
 #================================================
 set -euo pipefail
@@ -13,7 +14,7 @@ set -euo pipefail
 base="${1:-}"
 head="${2:-HEAD}"
 
-roots=$(find infra -name providers.tf -not -path "*/modules/*" -not -path "*/.terraform/*" -exec dirname {} \; 2>/dev/null | sort)
+roots=$(find infra -name providers.tf -not -path "*/modules/*" -not -path "*/.terraform/*" -not -path "infra/*/global/*" -exec dirname {} \; 2>/dev/null | sort)
 
 if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
   changed=$(printf '%s/\n' $roots)

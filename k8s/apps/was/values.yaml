@@ -1,0 +1,26 @@
+#================================================
+# k8s/apps/was/values.yaml
+# was: API · 세션 처리. 클러스터 안에서만 열린다. 세션은 DB(MySQL)에 저장한다
+# TODO 는 워크로드 스택이 정해지면 채운다 (김아영 님 결정)
+#================================================
+
+image:
+  repository: "" # TODO: <계정ID>.dkr.ecr.ap-northeast-2.amazonaws.com/kdt6-weact-ecr-was
+  tag: ""        # TODO: CI 가 커밋 SHA 로 바꾼다
+
+port: 8080 # TODO
+
+healthCheck:
+  path: /health # TODO
+
+db:
+  enabled: true
+  host: ""       # TODO: terraform output rds 의 endpoint (포트 제외)
+  secretName: "" # TODO: rds!db-… (terraform output rds 의 master_user_secret_arn)
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
